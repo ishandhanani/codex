@@ -34,7 +34,7 @@ if ! git rev-parse --verify --quiet "refs/tags/${UPSTREAM_TAG}" >/dev/null; then
         git remote add "${UPSTREAM_REMOTE}" "${UPSTREAM_URL}"
     fi
     echo "cut-release: fetching ${UPSTREAM_TAG} from ${UPSTREAM_REMOTE}"
-    git fetch "${UPSTREAM_REMOTE}" "tag ${UPSTREAM_TAG}" \
+    git fetch "${UPSTREAM_REMOTE}" tag "${UPSTREAM_TAG}" \
         || die "upstream tag ${UPSTREAM_TAG} not found on ${UPSTREAM_REMOTE}"
 fi
 

@@ -82,28 +82,31 @@ jobs:
         run: |
           set -uo pipefail
           : > /tmp/pushed.txt
+          : > /tmp/failed.txt
           while read -r v; do
             [ -z "$v" ] && continue
             echo "=== cutting $v ==="
-            if ./scripts/cut-release.sh "$v" >"/tmp/cut-${v}.log" 2>&1; then
-              cat "/tmp/cut-${v}.log"
+            rc=0
+            ./scripts/cut-release.sh "$v" >"/tmp/cut-${v}.log" 2>&1 || rc=$?
+            cat "/tmp/cut-${v}.log"
+            if [ "$rc" -eq 0 ]; then
               echo "enforce-us-v${v}" >> /tmp/pushed.txt
+              git checkout enforce-us-tooling
               continue
             fi
-            rc=$?
-            cat "/tmp/cut-${v}.log"
             if [ "$rc" -ne 2 ]; then
               echo "::error::cut-release.sh failed for ${v} (rc=${rc})"
+              echo "${v} (rc=${rc})" >> /tmp/failed.txt
               git am --abort || true
               git checkout enforce-us-tooling
               continue
             fi
             # Conflict: commit the rejected apply for inspection.
             git am --abort || true
-            git apply --reject enforce-us.patch || true
+            git show enforce-us-tooling:enforce-us.patch | git apply --reject || true
             git add -A
             git commit -m "wip: enforce-us patch conflicts on ${v}" || true
-            git push origin "HEAD:refs/heads/enforce-us-${v}-conflict"
+            git push --force origin "HEAD:refs/heads/enforce-us-${v}-conflict"
             # Open an issue unless one already exists (open or closed title).
             if ! gh issue list --repo "${{ github.repository }}" \
                 --search "in:title \"enforce-us: conflict on ${v}\"" \
@@ -139,3 +142,8 @@ jobs:
               --ref enforce-us-tooling \
               -f "tag=${tag}"
           done < /tmp/pushed.txt
+          if [ -s /tmp/failed.txt ]; then
+            echo "Some versions failed with unexpected errors:"
+            cat /tmp/failed.txt
+            exit 1
+          fi
