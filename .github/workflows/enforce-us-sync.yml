@@ -43,7 +43,7 @@ jobs:
         with:
           ref: enforce-us-tooling
           fetch-depth: 0
-          # token: ${{ secrets.ENFORCE_US_PAT || secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.ENFORCE_US || secrets.GITHUB_TOKEN }}
 
       - name: Configure git
         run: |
@@ -72,7 +72,7 @@ jobs:
           awk -v f="$floor" 'BEGIN{n=split(f,a,".")}
             {split($0,b,".");
              if (b[1]>a[1] || (b[1]==a[1]&&b[2]>a[2]) || (b[1]==a[1]&&b[2]==a[2]&&b[3]>a[3])) print}' \
-            /tmp/missing.txt > /tmp/todo.txt
+            /tmp/missing.txt | tail -1 > /tmp/todo.txt
           mv /tmp/todo.txt /tmp/missing.txt
           echo "Versions to cut:"; cat /tmp/missing.txt
 
@@ -132,16 +132,21 @@ jobs:
       - name: Dispatch release builds
         env:
           GH_TOKEN: ${{ github.token }}
+          HAS_PAT: ${{ secrets.ENFORCE_US != '' }}
         run: |
           set -euo pipefail
-          while read -r tag; do
-            [ -z "$tag" ] && continue
-            echo "dispatching release build for $tag"
-            gh workflow run enforce-us-release.yml \
-              --repo "${{ github.repository }}" \
-              --ref enforce-us-tooling \
-              -f "tag=${tag}"
-          done < /tmp/pushed.txt
+          if [ "$HAS_PAT" != "true" ]; then
+            while read -r tag; do
+              [ -z "$tag" ] && continue
+              echo "dispatching release build for $tag"
+              gh workflow run enforce-us-release.yml \
+                --repo "${{ github.repository }}" \
+                --ref enforce-us-tooling \
+                -f "tag=${tag}"
+            done < /tmp/pushed.txt
+          else
+            echo "ENFORCE_US PAT used; tag push triggers enforce-us-release.yml automatically"
+          fi
           if [ -s /tmp/failed.txt ]; then
             echo "Some versions failed with unexpected errors:"
             cat /tmp/failed.txt
