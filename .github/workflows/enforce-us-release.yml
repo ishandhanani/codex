@@ -139,7 +139,7 @@ jobs:
         with:
           name: enforce-us-${{ matrix.platform }}
           path: ${{ env.ARCHIVE }}
-          retention-days: 5
+          retention-days: 1
 
       - name: Record build metadata
         run: |
@@ -151,7 +151,7 @@ jobs:
         with:
           name: enforce-us-meta-${{ matrix.platform }}
           path: ${{ github.workspace }}/*.meta
-          retention-days: 5
+          retention-days: 1
 
   publish:
     name: Publish release
@@ -202,9 +202,10 @@ jobs:
           set -euo pipefail
           gh release list --repo "${{ github.repository }}" --limit 100 --json tagName --jq '.[].tagName' \
             | while read -r old_tag; do
-                [[ "$old_tag" =~ ^enforce-us-v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || continue
+                [ "$old_tag" = "$TAG" ] && continue
+                [[ "$old_tag" =~ ^enforce-us-v([0-9]+\.[0-9]+\.[0-9]+) ]] || continue
                 old_ver="${BASH_REMATCH[1]}"
-                if [ "$old_ver" != "$VERSION" ] && [ "$(printf '%s\n%s\n' "$old_ver" "$VERSION" | sort -V | head -1)" = "$old_ver" ]; then
+                if [ "$(printf '%s\n%s\n' "$old_ver" "$VERSION" | sort -V | head -1)" = "$old_ver" ]; then
                   echo "Deleting older release ${old_tag}"
                   gh release delete "$old_tag" --repo "${{ github.repository }}" --yes
                 fi
