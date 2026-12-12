@@ -53,6 +53,30 @@ jobs:
             runner: macos-15
             platform: macos-arm64
     steps:
+      # Hosted ubuntu-24.04 runners (4 vCPU / 16 GB, limited free disk) get
+      # SIGTERM'd while linking codex-tui/codex-exec/codex-cli in release
+      # mode. Reclaim disk and add swap so the final link stage survives.
+      - name: Free disk and add swap (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euxo pipefail
+          df -h / /mnt || true
+          free -g
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost \
+            /usr/share/swift /usr/local/share/powershell /usr/local/lib/node_modules
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+          swapfile=/swapfile; [[ -d /mnt ]] && swapfile=/mnt/swapfile
+          sudo swapoff -a || true
+          sudo rm -f "$swapfile"
+          sudo fallocate -l 24G "$swapfile"
+          sudo chmod 600 "$swapfile"
+          sudo mkswap "$swapfile"
+          sudo swapon "$swapfile"
+          df -h / /mnt || true
+          free -g
+
       - name: Resolve tag
         run: echo "TAG=${{ inputs.tag || github.ref_name }}" >> "$GITHUB_ENV"
 
@@ -97,6 +121,9 @@ jobs:
           set -euo pipefail
           STABLE_GIT_COMMIT="$(git rev-parse HEAD)"
           export STABLE_GIT_COMMIT
+          if command -v free >/dev/null; then
+            (while sleep 30; do echo "[res] $(free -m | awk 'NR==2{print "mem_used="$3"M avail="$7"M"} NR==3{print "swap_used="$3"M"}' | xargs) $(df -h . | awk 'NR==2{print "disk_avail="$4}')"; done) &
+          fi
           cargo build --target "${{ matrix.target }}" --release \
             --bin codex --bin codex-code-mode-host
 
