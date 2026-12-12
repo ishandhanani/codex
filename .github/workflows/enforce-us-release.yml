@@ -49,9 +49,6 @@ jobs:
           - target: x86_64-unknown-linux-gnu
             runner: ubuntu-24.04
             platform: linux-x86-64
-          - target: aarch64-apple-darwin
-            runner: macos-15
-            platform: macos-arm64
     steps:
       # Hosted ubuntu-24.04 runners (4 vCPU / 16 GB, limited free disk) get
       # SIGTERM'd while linking codex-tui/codex-exec/codex-cli in release
@@ -204,7 +201,6 @@ jobs:
           ls -la
           linux_sha="$(grep '^sha256=' linux-x86-64.meta | cut -d= -f2)"
           linux_commit="$(grep '^commit=' linux-x86-64.meta | cut -d= -f2)"
-          mac_sha="$(grep '^sha256=' macos-arm64.meta | cut -d= -f2)"
           {
             echo "Release built from enforce-us commit ${linux_commit}."
             echo
@@ -212,9 +208,7 @@ jobs:
             echo
             echo "Verified version output: codex-cli ${VERSION}"
             echo
-            echo "codex-${VERSION}-enforce-us-linux-x86-64.tar.gz SHA-256: ${linux_sha}"
-            echo "codex-${VERSION}-enforce-us-macos-arm64.tar.gz SHA-256: ${mac_sha}"
-          } > body.md
+            echo "codex-${VERSION}-enforce-us-linux-x86-64.tar.gz SHA-256: ${linux_sha}"          } > body.md
           gh release create "$TAG" \
             --repo "${{ github.repository }}" \
             --title "Codex ${VERSION} enforce-us" \
