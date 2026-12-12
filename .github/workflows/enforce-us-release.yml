@@ -208,7 +208,8 @@ jobs:
             echo
             echo "Verified version output: codex-cli ${VERSION}"
             echo
-            echo "codex-${VERSION}-enforce-us-linux-x86-64.tar.gz SHA-256: ${linux_sha}"          } > body.md
+            echo "codex-${VERSION}-enforce-us-linux-x86-64.tar.gz SHA-256: ${linux_sha}"
+          } > body.md
           gh release create "$TAG" \
             --repo "${{ github.repository }}" \
             --title "Codex ${VERSION} enforce-us" \
